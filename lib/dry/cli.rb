@@ -136,8 +136,9 @@ module Dry
     # with 0. The CLI also exits this way after printing help (0) and after an error such as an
     # unknown option or command (1).
     #
-    # A command can also raise {ExitError} (or a subclass). The CLI prints the error's message to
-    # stderr, with no backtrace, then calls `exit` with the error's `exit_code`.
+    # A command can also raise {ExitError} (or a subclass). The CLI prints the error's
+    # {ExitError#styled_message} to stderr, with no backtrace, then calls `exit` with the error's
+    # `exit_code`.
     #
     # When nothing throws `:exit` or raises {ExitError}, the CLI returns normally and does not call
     # `exit`.
@@ -167,7 +168,7 @@ module Dry
         return kommand ? perform_command(arguments) : perform_registry(arguments)
       rescue ExitError => exception
         begin
-          @stderr.puts(exception.message)
+          @stderr.puts(exception.styled_message)
         rescue Errno::EPIPE
           # Exit with the error's code even when stderr is closed
         end

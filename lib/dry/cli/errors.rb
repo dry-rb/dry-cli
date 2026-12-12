@@ -26,18 +26,74 @@ module Dry
     #   raise Dry::CLI::ExitError, "config.yml not found"
     #   raise Dry::CLI::ExitError.new("deploy failed", exit_code: 2)
     #
+    # The message can be styled text. The CLI renders it for its stderr, so it keeps its styling on
+    # a terminal and arrives plain in a file or pipe. {#message} is always plain text, so logs and
+    # any code that rescues the error never see escape sequences.
+    #
+    # @example
+    #   FAILURE = Dry::CLI::Style.bold.red
+    #
+    #   raise Dry::CLI::ExitError, FAILURE["`bundle install` failed"]
+    #
     # @api public
     # @since 2.0.0
     class ExitError < Error
-      # @param message [String] the message to print to stderr
+      # @param message [String, Dry::CLI::Style::Text] the message to print to stderr
       # @param exit_code [Integer] the code to exit with (defaults to 1)
       #
       # @api public
       # @since 2.0.0
       def initialize(message, exit_code: 1)
-        super(message)
+        @styled_message = message if message.is_a?(Style::Text)
+        super(@styled_message&.plain || message)
         @exit_code = exit_code
       end
+
+      # Returns a copy of the error with a new message, or the error itself when given no message.
+      #
+      # Ruby calls this for `raise error, "new message"`. The new message is handled just as in
+      # {#initialize}, so it can be styled text, and the copy never keeps the old styled text.
+      #
+      # @example
+      #   error = Dry::CLI::ExitError.new(Dry::CLI::Style.red["deploy failed:\n\n#{output}"])
+      #   raise error, "deploy failed"
+      #   # The CLI prints only "deploy failed"
+      #
+      # @param message [String, Dry::CLI::Style::Text, nil]
+      #
+      # @return [Dry::CLI::ExitError]
+      #
+      # @api public
+      # @since 2.0.0
+      def exception(message = nil)
+        return self if message.nil? || message.equal?(self)
+
+        # Ruby clones the error and sets the new message without calling `#initialize`, so set the
+        # styled text on the copy ourselves (even when nil, so a plain new message replaces the old
+        # styled text).
+        styled = message if message.is_a?(Style::Text)
+        super(styled&.plain || message).tap { |copy|
+          copy.instance_variable_set(:@styled_message, styled)
+        }
+      end
+
+      # Returns the message as the CLI prints it to stderr.
+      #
+      # When the error was given styled text, this is that text, still with its styles, so the CLI
+      # can render it for stderr. Otherwise it is the same as {#message}. This way, a subclass that
+      # overrides `#message` (or does not call `super` in its `#initialize`) still prints its own
+      # message.
+      #
+      # @example
+      #   error = Dry::CLI::ExitError.new(Dry::CLI::Style.red["deploy failed"])
+      #   error.styled_message # => #<Dry::CLI::Style::Text(red) "deploy failed">
+      #   error.message        # => "deploy failed"
+      #
+      # @return [Dry::CLI::Style::Text, String]
+      #
+      # @api public
+      # @since 2.0.0
+      def styled_message = @styled_message || message
 
       # Returns the code the CLI exits with.
       #
@@ -52,7 +108,7 @@ module Dry
     end
 
     # @api public
-    # @since x.y.z
+    # @since 2.0.0
     class InvalidColorError < Error
       attr_reader :value, :expected
 

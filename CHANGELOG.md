@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- `Dry::CLI::ExitError` accepts styled text as its message. The CLI renders it for stderr, so it is styled when stderr is a terminal and plain when stderr is a file or a pipe. `#message` gives the text with no styling, so logs and code that rescues the error never see escape sequences. The new `#styled_message` gives back the styled text. (@timriley in #189)
+
+    ```ruby
+    FAILURE = Dry::CLI::Style.bold.red
+
+    raise Dry::CLI::ExitError, FAILURE["`bundle install` failed"]
+    ```
+
+    Before, styled text was turned into a `String` when the error was made. It was styled (or not) for stdout instead of stderr, and its escape sequences stayed in `#message`.
+
 ### Changed
 
 - [BREAKING] Abbreviated options are no longer accepted. Before, `--verb` ran as `--verbose` if no other option started with `--verb`. Now it is an unknown option. This stops a new option (e.g. `--version-check`) from breaking a script that used an abbreviation. This needs optparse 0.5.0 or later, which ships with Ruby 3.4. On Ruby 3.3 with its default optparse, abbreviations are still accepted. (@timriley in #185)
