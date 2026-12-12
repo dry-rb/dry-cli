@@ -414,6 +414,41 @@ RSpec.describe "CLI" do
       expect(stderr.string).to eq "nil code\nno super\n"
     end
 
+    describe "styled ExitError messages" do
+      let(:terminal) { StringIO.new.tap { |io| def io.tty? = true } }
+      let(:command) do
+        Class.new(Dry::CLI::Command) do
+          def call(**) = raise(Dry::CLI::ExitError.new(style.bold.red["deploy failed"], exit_code: 2))
+        end
+      end
+
+      around do |example|
+        Dry::CLI::Style.color_level = :ansi16
+        example.run
+      ensure
+        Dry::CLI::Style.color_level = nil
+      end
+
+      it "prints styled text to a stderr that is a terminal" do
+        Dry.CLI(command).call(arguments: [], stdout:, stderr: terminal, exit:)
+
+        expect(exit_codes).to eq [2]
+        expect(terminal.string).to eq "\e[1;31mdeploy failed\e[0m\n"
+      end
+
+      it "prints plain text to a stderr that is not a terminal, even when stdout is one" do
+        original_stdout = $stdout
+        $stdout = terminal
+
+        call_cli(Dry.CLI(command), [])
+
+        expect(exit_codes).to eq [2]
+        expect(stderr.string).to eq "deploy failed\n"
+      ensure
+        $stdout = original_stdout
+      end
+    end
+
     it "does not rescue other errors" do
       command = Class.new(Dry::CLI::Command) do
         def call(**) = raise(Dry::CLI::Error, "a bug")
