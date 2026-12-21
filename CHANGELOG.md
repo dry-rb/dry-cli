@@ -8,49 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- `Dry::CLI::ExitError` accepts styled text as its message. When the CLI prints it to stderr, it will be styled when stderr is a terminal, and plain when it's a file or a pipe. `#message` returns the text with no styling (for logs or plain code that rescues the error), and `#styled_message` returns the styled text. (@timriley in #189)
-
-    ```ruby
-    FAILURE = Dry::CLI::Style.bold.red
-
-    raise Dry::CLI::ExitError, FAILURE["`bundle install` failed"]
-    ```
-
 ### Changed
-
-- [BREAKING] Abbreviated options are no longer accepted. Before, `--verb` ran as `--verbose` if no other option started with `--verb`. Now it is an unknown option. This stops a new option (e.g. `--version-check`) from breaking a script that used an abbreviation. This needs optparse 0.5.0 or later, which ships with Ruby 3.4. On Ruby 3.3 with its default optparse, abbreviations are still accepted. (@timriley in #185)
-- Error messages for invalid input all use one format. Each issue gets its own `Error:` line that says what's wrong. This is followed by the usage line (now without quotes) and a hint for where to get help. The CLI still prints to stderr and exits with 1. (@timriley in #185)
-
-    ```
-    $ my-cli copy a --token=x --mode=slow
-    Error: invalid value "slow" for --mode; accepted values: fast, safe
-
-    Usage: my-cli copy SRC DEST --token=VALUE
-    Run "my-cli copy --help" for more information.
-    ```
-
-    The usage line shows all the arguments, with optional ones in brackets (such as `my-cli db rollback [STEPS]`), and only the required options.
-
-    Options are named by their flag (`--mode`), and arguments by their name in the usage line (`DEST`). Some examples of the new messages:
-
-    | Input | Before | Now |
-    |---|---|---|
-    | `copy a --token=x` | `ERROR: "my-cli copy" was called with arguments ["a"]` | `Error: missing required argument DEST` |
-    | `copy a b --token` | `ERROR: "my-cli copy" was called with missing argument "--token"` | `Error: option --token needs a value` |
-    | `copy a b --verbose=yes` | `ERROR: "my-cli copy" was called with needless argument "--verbose=yes"` | `Error: option --verbose doesn't take a value` |
-    | `copy a b --nope` | `ERROR: "my-cli copy" was called with invalid option "--nope"` | `Error: unknown option --nope` |
-    | `copy a b --mode=slow` | `ERROR: "my-cli copy" was called with invalid argument "--mode=slow"` | `Error: invalid value "slow" for --mode; accepted values: fast, safe` |
-    | `copy a b --tags=a,c` | `ERROR: invalid argument "["a", "c"]" for "tags"; accepted values: a, b` | `Error: invalid value "c" for --tags; accepted values: a, b` |
-    | `copy a b --port=abc` | `ERROR when casting port: invalid value for Integer(): "abc".` | `Error: invalid value "abc" for --port: invalid value for Integer(): "abc"` |
-    | `db rollback 4` | `ERROR: invalid argument "4" for "steps"; accepted values: 1, 2, 3` | `Error: invalid value "4" for STEPS; accepted values: 1, 2, 3` |
-    | `serve` | `I don't know how to 'serve'. Did you mean: 'server' ?` | `Error: unknown command "serve". Did you mean "my-cli server"?` |
-
-    The `Error:` label is bold red when stderr is a terminal. It is plain text when stderr is a file or a pipe, or when `NO_COLOR` is set.
-
-    If your tests match on error text, you will need to update them.
-- Running a prefix with no command of its own (such as `my-cli db`, when only `db migrate` and `db rollback` are registered), or running the CLI with no arguments, lists the commands on stdout and exits with 0. Before, it printed them to stderr and exited with 1. Running a namespace now also lists its commands on stdout, not stderr. (@timriley in #185)
-- Giving `--help` or `-h` to the CLI or to a prefix (such as `my-cli --help` or `my-cli db -h`) lists the commands on stdout and exits with 0. Before, it printed them to stderr and exited with 1. (@timriley in #186)
-- Giving an unknown option to the CLI or to a prefix (such as `my-cli --nope`) prints `Error: unknown option --nope` before the command list. Before, it printed only the command list. (@timriley in #186)
 
 ### Deprecated
 
@@ -58,19 +16,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
-- A required array argument given no values is now an error (`Error: missing required argument FILES`). Before, the command ran with an empty array. (@timriley)
-- An optional array argument now gets its `default:` when the arguments before it are given. Before, `my-cli test` gave `dirs: []` for `argument :dirs, type: :array, default: ["lib"]`, and the default was only used when no arguments were given at all. (@timriley)
-- `args` now holds only the values left over after the declared arguments. Before, it also held the values given to optional arguments. For example, with `argument :src, required: true` and `argument :dest`, running `my-cli a b c` gave `args: ["b", "c"]`; now it gives `args: ["c"]`. An optional array argument now takes all the remaining values and leaves `args` empty, as a required one already did. (@timriley in #187)
-
 ### Security
 
-[Unreleased]: https://github.com/dry-rb/dry-cli/compare/v1.4.1...main
+[Unreleased]: https://github.com/dry-rb/dry-cli/compare/v2.0.0...main
 
-## [2.0.0.rc1] - 2026-11-19
+## [2.0.0] - 2026-12-21
 
 ### Added
 
-- Support for command namespaces. (@gustavothecoder in #135)
+- Support for command namespaces. (@gustavothecoder in #135, @timriley in #185)
 
     Subclass `Dry::CLI::Namespace` to group commands under a name that is not a command itself:
 
@@ -84,21 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     register "db rollback", DB::Rollback
     ```
 
-    Running `my-cli db` lists the commands in the namespace, and `my-cli db --help` shows its help.
-- A `long_desc` method for a long command descriptions. This will show when `--help` is given, whereas `-h` will show the short description. When no long description is provided, both `--help` and `-h` show the short description. (@aaronmallen in #160)
-
-    ```ruby
-    class Echo < Dry::CLI::Command
-      desc "Prints given input"
-      long_desc <<~DESC
-        Prints the given input back to standard output.
-
-        When no input is given, it prints an empty line.
-      DESC
-    end
-    ```
-
-    `Dry::CLI::Namespace` also has `long_desc`.
+    Running `my-cli db` lists the commands in the namespace on stdout and exits with 0, and `my-cli db --help` shows its help.
 - A `:cast` option for options and arguments, allowing to leverage Dry Types or simple procs/lambdas to cast values from string to some other type of value. (@katafrakt in #157, @timriley in #162)
 
     Give `cast:` anything that responds to `#call`:
@@ -120,16 +60,116 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     With `type: :array`, each value is cast on its own. If casting raises an error, the command does not run, and the error is printed:
 
     ```
-    my-cli info --sudo maybe
-    ERROR when casting sudo: maybe cannot be coerced to false.
-    ```
-- Array options can be supplied by repeated flags. (@Drowze in #159)
+    $ my-cli info --sudo maybe
+    Error: invalid value "maybe" for --sudo: maybe cannot be coerced to false
 
-    The following are now equivalent:
+    Usage: my-cli info [LINES]
+    Run "my-cli info --help" for more information.
     ```
-    my-cli --array-flag foo,bar
-    my-cli --array-flag foo --array-flag bar
+- Support for styled text. (@aaronmallen and @timriley in #166)
+
+    Build a style by chaining style names from `style` (in your commands) or `Dry::CLI::Style`. A style is a value, so give it a name and use it as often as you like. Apply it to text with `#[]` or `#call`:
+
+    ```ruby
+    class Deploy < Dry::CLI::Command
+      SUCCESS = style.bold.green
+      ERROR = style.bold.red
+
+      def call(**)
+        stdout.puts SUCCESS["Deployed"]  # "\e[1;32mDeployed\e[0m" on a terminal
+        stderr.puts ERROR["Rollback failed"]
+      end
+    end
     ```
+
+    Styles include attributes like `bold` and `underline`, the 16 ANSI colors (such as `red` and `bright_red`), `on_` backgrounds, and any other color via `rgb`, `hex` or `ansi256`.
+
+    Styled text is rendered when you write it to `stdout` or `stderr`. On a terminal, it is styled, with colors changed to the closest ones the terminal can show. On a file or a pipe, or when `NO_COLOR` is set, it is plain. Set `FORCE_COLOR` to always style it, or `Dry::CLI::Style.enabled = false` to turn styling off for the whole program.
+
+    `Dry::CLI::Command` has `style` at both the class and instance level. To add it to your own classes, include or extend `Dry::CLI::StyleMixin`.
+
+    `Command#stdout` and `#stderr` are now always instances of `Dry::CLI::Stream`. Use `stdout.raw` to get the underlying IO object, such as to write your own escape codes.
+- Formatting support for styled text. (@alassek in #168)
+
+    `Dry::CLI::Style::Text` objects have a `#%` method that behaves like `String#%` but respects the style information.
+
+    ```ruby
+    style.bold.red["%s"] % "boom" # => "\e[1;31mboom\e[0m"
+    ```
+- `Dry::CLI::Spinner`: a simple, animated spinner for long-running tasks. (@alassek in #169)
+
+    Four default styles: Dot, Ellipsis, Line, MiniDot.
+
+    The simplest case is a block to run the task and a static message to display (supports styled text):
+
+    ```ruby
+    Dry::CLI::Spinner::Dot.run("%{spinner} working...") do
+      sleep 3
+    end
+    ```
+
+    If you require more control, you can provide a block argument and register `before_tick` and `after_tick` callbacks:
+
+    ```ruby
+    template =  style.bold.green["%{spinner}"]
+    template += style.italic.dim[" waiting "]
+    template += style.bold.white["%{num}"]
+    template += style.italic.dim[" seconds"]
+
+    Dry::CLI::Spinner::MiniDot.run(template) do |s|
+      trailer = Dry::CLI::Spinner::Ellipsis.frames.cycle
+      start   = Time.now
+
+      s.before_tick do |_stream, data|
+        data[:num] = (Time.now - start).ceil
+      end
+
+      s.after_tick do |stream|
+        stream << style.italic.dim[trailer.next]
+      end
+
+      s.run { sleep 6 }
+    end
+    ```
+- `Dry::CLI::ExitError`, for errors the user is meant to see. Raise it (or your own subclass) from anywhere in a command or callback. The CLI prints its message to stderr, with no backtrace, then exits with its `exit_code` (1 by default). Other errors are not rescued, so they keep their backtrace. (@timriley in #180, #189)
+
+    ```ruby
+    raise Dry::CLI::ExitError, "config.yml not found"
+    raise Dry::CLI::ExitError.new("deploy failed", exit_code: 2)
+    ```
+
+    The message can be styled text. When the CLI prints it to stderr, it will be styled when stderr is a terminal, and plain when it's a file or a pipe. `#message` returns the text with no styling (for logs or plain code that rescues the error), and `#styled_message` returns the styled text.
+
+    ```ruby
+    FAILURE = Dry::CLI::Style.bold.red
+
+    raise Dry::CLI::ExitError, FAILURE["`bundle install` failed"]
+    ```
+- Commands and callbacks can stop the CLI with an exit code by throwing `:exit`. The CLI catches the throw and exits with the code. A bare `throw :exit` exits with 0. (@timriley in #180)
+
+    ```ruby
+    class Deploy < Dry::CLI::Command
+      def call(**)
+        unless File.exist?("config.yml")
+          stderr.puts "config.yml not found"
+          throw :exit, 1
+        end
+
+        # ...
+      end
+    end
+    ```
+- `Dry::CLI#call` accepts an `exit:` argument, which the CLI calls with the exit code instead of `Kernel#exit`. With this, tests can check exit codes without stubbing `Kernel#exit` or rescuing `SystemExit`. (@timriley in #180)
+
+    ```ruby
+    exit_code = nil
+    cli.call(arguments: ["deploy"], exit: ->(code) { exit_code = code })
+    exit_code # => 1
+    ```
+
+    The CLI's own exits also go through `exit:`: for help (status 0), invalid options and arguments (1), and unknown commands (1).
+
+    Existing commands that call `Kernel#exit` itself still exit the process directly, and do not use `exit:`. To use `exit:`, change these calls to `throw :exit, code`, or raise `Dry::CLI::ExitError`.
 - `Dry::CLI::Command#auto_initialize`, for taking select keywords that `.new` assigns itself, rather than passing on to `#initialize`. (@timriley in #167)
 
     It is common for a CLI app to set up "standard" dependencies that can be provided to every command class. Making these auto-initialized keywords keeps each command's `#initialize` focused on its own distinct dependencies, while the standard dependencies are still assigned as expected. Command class authors do not need to supply `**kwargs` as an `#initialize` parameter and then call `super(**kwargs)`, which reduces boilerplate, as well as the chance of bugs from these lines being forgotten.
@@ -192,96 +232,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     Dry::CLI.accepted_kwargs(Deploy.new.method(:call), kwargs)
     # => {target: "production"}
     ```
-- Commands and callbacks can stop the CLI with an exit code by throwing `:exit`. The CLI catches the throw and exits with the code. A bare `throw :exit` exits with 0. (@timriley in #180)
+- A `long_desc` method for a long command descriptions. This will show when `--help` is given, whereas `-h` will show the short description. When no long description is provided, both `--help` and `-h` show the short description. (@aaronmallen in #160)
 
     ```ruby
-    class Deploy < Dry::CLI::Command
-      def call(**)
-        unless File.exist?("config.yml")
-          stderr.puts "config.yml not found"
-          throw :exit, 1
-        end
+    class Echo < Dry::CLI::Command
+      desc "Prints given input"
+      long_desc <<~DESC
+        Prints the given input back to standard output.
 
-        # ...
-      end
-    end
-    ```
-- `Dry::CLI::ExitError`, for errors the user is meant to see. Raise it (or your own subclass) from anywhere in a command or callback. The CLI prints its message to stderr, with no backtrace, then exits with its `exit_code` (1 by default). Other errors are not rescued, so they keep their backtrace. (@timriley in #180)
-
-    ```ruby
-    raise Dry::CLI::ExitError, "config.yml not found"
-    raise Dry::CLI::ExitError.new("deploy failed", exit_code: 2)
-    ```
-- `Dry::CLI#call` accepts an `exit:` argument, which the CLI calls with the exit code instead of `Kernel#exit`. With this, tests can check exit codes without stubbing `Kernel#exit` or rescuing `SystemExit`. (@timriley in #180)
-
-    ```ruby
-    exit_code = nil
-    cli.call(arguments: ["deploy"], exit: ->(code) { exit_code = code })
-    exit_code # => 1
-    ```
-
-    Existing commands that call `Kernel#exit` itself still exit the process directly, and do not use `exit:`. To use `exit:`, change these calls to `throw :exit, code`, or raise `Dry::CLI::ExitError`.
-- Support for styled text. (@aaronmallen and @timriley in #166)
-
-    Use `style` in your commands (or `Dry::CLI::Style`) directly to build styles, then send text to those styles. Once you pass that text to an output stream, it will be styled (and its colors gracefully degraded if required) based on the terminal's capabilities. Styled text sent to a non-terminal stream (such as when a CLI command has output redirected to a file) will not be styled.
-
-    ```ruby
-    # Dry::CLI::Command gets `style` at both the class and instance level; use Dry::CLI::StyleMixin to add this to your own classes.
-    ERROR = style.bold.red
-
-    def call
-      text = ERROR["boom"]
-      stderr.puts text # renders as "\e[1;31mboom\e[0m"
+        When no input is given, it prints an empty line.
+      DESC
     end
     ```
 
-    `Command#stdout` and `#stderr` are now always instances of `Dry::CLI::Stream`. Use `stdout.raw` to access the underlying IO object directly.
-- Formatting support for styled text. (@alassek in #168)
+    `Dry::CLI::Namespace` also has `long_desc`.
+- Array options can be supplied by repeated flags. (@Drowze in #159)
 
-    `Dry::CLI::Style::Text` objects have a `#%` method that behaves like `String#%` but respects the style information.
-
-    ```ruby
-    style.bold.red["%s"] % "boom" # => "\e[1;31mboom\e[0m"
+    The following are now equivalent:
     ```
-- `Dry::CLI::Spinner`: a simple, animated spinner for long-running tasks. (@alassek in #169)
-
-    Four default styles: Dot, Ellipsis, Line, MiniDot.
-
-    The simplest case is a block to run the task and a static message to display (supports styled text):
-
-    ```ruby
-    Dry::CLI::Spinner::Dot.run("%{spinner} working...") do
-      sleep 3
-    end
-    ```
-
-    If you require more control, you can provide a block argument and register `before_tick` and `after_tick` callbacks:
-
-    ```ruby
-    template =  style.bold.green["%{spinner}"]
-    template += style.italic.dim[" waiting "]
-    template += style.bold.white["%{num}"]
-    template += style.italic.dim[" seconds"]
-
-    Dry::CLI::Spinner::MiniDot.run(template) do |s|
-      trailer = Dry::CLI::Spinner::Ellipsis.frames.cycle
-      start   = Time.now
-
-      s.before_tick do |_stream, data|
-        data[:num] = (Time.now - start).ceil
-      end
-
-      s.after_tick do |stream|
-        stream << style.italic.dim[trailer.next]
-      end
-
-      s.run { sleep 6 }
-    end
+    my-cli --array-flag foo,bar
+    my-cli --array-flag foo --array-flag bar
     ```
 
 ### Changed
 
-- [BREAKING] `Dry::CLI::Command#out` and `#err` are renamed to `#stdout` and `#stderr`, and `Dry::CLI#call` takes `stdout:` and `stderr:` instead of `out:` and `err:`. (@aaronmallen in #151)
+- **Breaking:** `Dry::CLI::Command#out` and `#err` are renamed to `#stdout` and `#stderr`, and `Dry::CLI#call` takes `stdout:` and `stderr:` instead of `out:` and `err:`. (@aaronmallen in #151)
 
     ```ruby
     # Before
@@ -300,7 +275,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
     cli.call(arguments: ["deploy"], stdout: my_out, stderr: my_err)
     ```
-- [BREAKING] `required: true` on options is enforced. (@capripot and @timriley in #122)
+- **Breaking:** `required: true` on options is enforced. (@capripot and @timriley in #122, #185)
 
     Before, `required: true` was accepted on options but did nothing. Now, if a required option is not given, the command does not run, and prints an error that names the missing option. Required options are marked as REQUIRED in the help output. A required option with a `default:` always has a value, so it is not enforced and not marked as required.
 
@@ -315,8 +290,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
     ```
     $ my-cli server --host=localhost
-    ERROR: "my-cli server" is missing required option --port
-    Usage: "my-cli server --host=VALUE --port=VALUE"
+    Error: missing required option --port
+
+    Usage: my-cli server --host=VALUE --port=VALUE
+    Run "my-cli server --help" for more information.
 
     $ my-cli server --help
     ...
@@ -325,8 +302,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
       --port=VALUE  # REQUIRED Port
       --help, -h    # Print this help
     ```
-- [BREAKING] Declaring an argument with both `required: true` and a `default:` raises `Dry::CLI::CommandDefinitionError`. Remove either `required: true` or the default. (@timriley in #177)
-- [BREAKING] Declaring a required argument after an optional one, or any argument after an array argument, raises `Dry::CLI::CommandDefinitionError`. Since arguments are matched by position, such a command could never be called correctly: a required argument could not be given without also giving the optional one before it, and an array argument takes all the remaining values, leaving none for the arguments after it. (@timriley in #177)
+- **Breaking:** Abbreviated options are no longer accepted. Before, `--verb` ran as `--verbose` if no other option started with `--verb`. Now it is an unknown option. This stops a new option (e.g. `--version-check`) from breaking a script that used an abbreviation. This needs optparse 0.5.0 or later, which ships with Ruby 3.4. On Ruby 3.3 with its default optparse, abbreviations are still accepted. (@timriley in #185)
+- **Breaking:** Declaring an argument with both `required: true` and a `default:` raises `Dry::CLI::CommandDefinitionError`. Remove either `required: true` or the default. (@timriley in #177)
+- **Breaking:** Declaring a required argument after an optional one, or any argument after an array argument, raises `Dry::CLI::CommandDefinitionError`. Since arguments are matched by position, such a command could never be called correctly: a required argument could not be given without also giving the optional one before it, and an array argument takes all the remaining values, leaving none for the arguments after it. (@timriley in #177)
 
     ```ruby
     argument :env
@@ -337,24 +315,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     argument :dest
     # => argument `dest' can't be declared after array argument `files'
     ```
-- The `example` DSL now takes the example and its description as separate arguments, called once per example. Previously, examples were passed as a single array of strings with the description embedded after a `#`. Passing an array still works, but prints a deprecation warning. This will be removed in 3.0. (@aaronmallen and @timriley in #152, #184)
-
-  ```ruby
-  class Server < Dry::CLI::Command
-    # Now:
-    example "--server=webrick",    "Force `webrick` server engine"
-    example "--host=0.0.0.0",      "Bind to a host"
-    example "--port=2306",         "Bind to a port"
-    example "--no-code-reloading", "Disable code reloading"
-
-    # Before:
-    example [
-      "--server=webrick    # Force `webrick` server engine",
-      "--host=0.0.0.0      # Bind to a host",
-      # ...
-    ]
-  end
-  ```
 - `Dry::CLI::Command.new` now takes three keyword arguments: `stdout:`, `stdin:` and `stderr:`. These can be used to inject I/O streams, which is useful for testing. (@aaronmallen in #151, @timriley in #167)
 
     These arguments are taken by `.new` and set on the command instance before `#initialize` runs, so `#initialize` in a subclass only needs to worry about its own arguments, with no call to `super` required:
@@ -387,24 +347,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
       end
     end
     ```
-- Exits for help (status 0), invalid options and arguments (1), and unknown commands (1) now go through the `exit:` given to `Dry::CLI#call`. (@timriley in #180)
-- Error messages for invalid input now name the option or argument that is wrong, instead of repeating everything that was given. (@katafrakt in #158)
+- The `example` DSL now takes the example and its description as separate arguments, called once per example. Previously, examples were passed as a single array of strings with the description embedded after a `#`. Passing an array still works, but prints a deprecation warning. This will be removed in 3.0. (@aaronmallen and @timriley in #152, #184)
+
+  ```ruby
+  class Server < Dry::CLI::Command
+    # Now:
+    example "--server=webrick",    "Force `webrick` server engine"
+    example "--host=0.0.0.0",      "Bind to a host"
+    example "--port=2306",         "Bind to a port"
+    example "--no-code-reloading", "Disable code reloading"
+
+    # Before:
+    example [
+      "--server=webrick    # Force `webrick` server engine",
+      "--host=0.0.0.0      # Bind to a host",
+      # ...
+    ]
+  end
+  ```
+- Error messages for invalid input name the option or argument that is wrong, instead of repeating everything that was given. They all use one format. Each issue gets its own `Error:` line that says what's wrong. This is followed by the usage line (now without quotes) and a hint for where to get help. The CLI still prints to stderr and exits with 1. (@katafrakt in #158, @timriley in #185)
 
     ```
-    $ my-cli server --unknown 1234
-    # Before
-    ERROR: "my-cli server" was called with arguments "--unknown 1234"
-    # Now
-    ERROR: "my-cli server" was called with invalid option "--unknown"
+    $ my-cli copy a --token=x --mode=slow
+    Error: invalid value "slow" for --mode; accepted values: fast, safe
 
-    $ my-cli db rollback 4
-    # Before
-    ERROR: "my-cli db rollback" was called with arguments "4"
-    # Now
-    ERROR: invalid argument "4" for "steps"; accepted values: 1, 2, 3
+    Usage: my-cli copy SRC DEST --token=VALUE
+    Run "my-cli copy --help" for more information.
     ```
 
-    If you match on error text (in tests, for example), you will need to update it.
+    The usage line shows all the arguments, with optional ones in brackets (such as `my-cli db rollback [STEPS]`), and only the required options.
+
+    Options are named by their flag (`--mode`), and arguments by their name in the usage line (`DEST`). Some examples of the new messages:
+
+    | Input | Before | Now |
+    |---|---|---|
+    | `copy a --token=x` | `ERROR: "my-cli copy" was called with arguments ["a"]` | `Error: missing required argument DEST` |
+    | `copy a b --token` | `ERROR: "my-cli copy" was called with arguments "a b --token"` | `Error: option --token needs a value` |
+    | `copy a b --verbose=yes` | `ERROR: "my-cli copy" was called with arguments "a b --verbose=yes"` | `Error: option --verbose doesn't take a value` |
+    | `copy a b --nope` | `ERROR: "my-cli copy" was called with arguments "a b --nope"` | `Error: unknown option --nope` |
+    | `copy a b --mode=slow` | `ERROR: "my-cli copy" was called with arguments "a b --mode=slow"` | `Error: invalid value "slow" for --mode; accepted values: fast, safe` |
+    | `copy a b --tags=a,c` | `ERROR: "my-cli copy" was called with arguments "a b --tags=a,c"` | `Error: invalid value "c" for --tags; accepted values: a, b` |
+    | `db rollback 4` | `ERROR: "my-cli db rollback" was called with arguments "4"` | `Error: invalid value "4" for STEPS; accepted values: 1, 2, 3` |
+    | `serve` | `I don't know how to 'serve'. Did you mean: 'server' ?` | `Error: unknown command "serve". Did you mean "my-cli server"?` |
+
+    The `Error:` label is bold red when stderr is a terminal. It is plain text when stderr is a file or a pipe, or when `NO_COLOR` is set.
+
+    If your tests match on error text, you will need to update them.
+- Running a prefix with no command of its own (such as `my-cli db`, when only `db migrate` and `db rollback` are registered), or running the CLI with no arguments, lists the commands on stdout and exits with 0. Before, it printed them to stderr and exited with 1. (@timriley in #185)
+- Giving `--help` or `-h` to the CLI or to a prefix (such as `my-cli --help` or `my-cli db -h`) lists the commands on stdout and exits with 0. Before, it printed them to stderr and exited with 1. (@timriley in #186)
+- Giving an unknown option to the CLI or to a prefix (such as `my-cli --nope`) prints `Error: unknown option --nope` before the command list. Before, it printed only the command list. (@timriley in #186)
 - Accepted values are now listed the same way in help output as in error messages, separated by commas rather than slashes. (@timriley in #163)
 
     ```
@@ -416,6 +407,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- `args` now holds only the values left over after the declared arguments. (@parndt in #178, @timriley in #187)
+
+    Before, it also held values given to array arguments and optional arguments. An array argument (required or optional) now takes all the remaining values and leaves `args` empty:
+
+    ```ruby
+    argument :task, required: true
+    argument :dirs, type: :array, required: true
+    ```
+
+    ```
+    cmd test lib spec  # was dirs: ["lib", "spec"], args: ["spec"], now dirs: ["lib", "spec"]
+    ```
+
+    And with `argument :src, required: true` and `argument :dest`, running `my-cli a b c` gave `args: ["b", "c"]`; now it gives `args: ["c"]`.
 - An `argument` with `type: :array` is now always given to the command as an array. When the command declared more arguments than were given, it previously received no value at all. (@timriley in #162)
 
     ```ruby
@@ -426,18 +431,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     ```
     cmd  # was {}, now {files: []}
     ```
-- A required `argument` with `type: :array` no longer has its values repeated in `args`. It takes all the remaining values, but all except the first were also given in `args`. (@parndt in #178)
-
-  ```ruby
-  argument :task, required: true
-  argument :dirs, type: :array, required: true
-  ```
-
-  ```
-  cmd test lib spec  # was dirs: ["lib", "spec"], args: ["spec"], now dirs: ["lib", "spec"]
-  ```
-- Redeclaring an argument, such as in a subclass to change its `desc`, now keeps the argument in its original position. Previously it was moved to the end, so values given on the command line were matched to the wrong arguments. (@timriley in #177)
-- Show array arguments last in the usage line of help output. (@gustavothecoder in #145)
+- A required array argument given no values is now an error (`Error: missing required argument FILES`). Before, the command ran with an empty array. (@timriley in #186)
+- An optional array argument now gets its `default:` when the arguments before it are given. Before, `my-cli test` gave `dirs: []` for `argument :dirs, type: :array, default: ["lib"]`, and the default was only used when no arguments were given at all. (@timriley in #186)
 - An optional argument with `values:` can now be left out. Before, leaving it out gave an error, as if it were required. Options already worked this way. (@svoop in #155)
 
   ```ruby
@@ -469,6 +464,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   ```
   cmd --level=1  # was an error, now "1"
   ```
+- Redeclaring an argument, such as in a subclass to change its `desc`, now keeps the argument in its original position. Previously it was moved to the end, so values given on the command line were matched to the wrong arguments. (@timriley in #177)
+- Show array arguments last in the usage line of help output. (@gustavothecoder in #145)
+
+[2.0.0]: https://github.com/dry-rb/dry-cli/compare/v1.4.1...v2.0.0
+
+## [2.0.0.rc1] - 2026-11-19
+
+Pre-release. All changes are included in the 2.0.0 notes above. See the [2.0.0.rc1 CHANGELOG](https://github.com/dry-rb/dry-cli/blob/v2.0.0.rc1/CHANGELOG.md) for the notes as released.
 
 [2.0.0.rc1]: https://github.com/dry-rb/dry-cli/compare/v1.4.1...v2.0.0.rc1
 
